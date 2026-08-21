@@ -1,4 +1,27 @@
 <!DOCTYPE html>
+<!--
+  ============================ CLOUD SETUP ============================
+  By default this game keeps everything on the device it is opened on,
+  so an account made on your phone will not exist on your PC.
+
+  To log in on any device with the same account:
+
+   1. Go to https://console.firebase.google.com and create a project
+      (free, no card needed).
+   2. In the left menu pick Build > Realtime Database, then Create
+      Database. Choose "Start in test mode".
+   3. Copy the database URL shown at the top. It looks like:
+         https://your-project-default-rtdb.firebaseio.com
+   4. In this file, find:   const CLOUD_URL = '';
+      and paste the URL between the quotes.
+   5. Put the file online (GitHub Pages, Netlify drop, or any host) and
+      open that link on both devices. Accounts, saves and the leaderboard
+      then follow you everywhere.
+
+  Note: test mode leaves the database publicly readable, so keep using a
+  throwaway password. This is a joke clicker, not a bank.
+  =====================================================================
+-->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -121,6 +144,12 @@
     font-size: 0.95rem; font-weight: 800;
     color: var(--mint);
     margin-top: 6px;
+    letter-spacing: 0.02em;
+  }
+
+  #earned-display {
+    font-size: 0.76rem; font-weight: 800;
+    color: var(--faint); margin-top: 3px;
     letter-spacing: 0.02em;
   }
 
@@ -907,6 +936,23 @@
     color: var(--faint);
   }
 
+  .pass-wrap { position: relative; }
+
+  .pass-wrap input { padding-right: 44px !important; }
+
+  #pass-eye {
+    position: absolute; right: 6px; top: 50%;
+    transform: translateY(-50%);
+    width: 32px; height: 32px;
+    display: grid; place-items: center;
+    background: none; border: none;
+    border-radius: 8px; cursor: pointer;
+    font-size: 0.95rem; line-height: 1;
+    opacity: 0.55; transition: opacity 0.15s, background 0.15s;
+  }
+  #pass-eye:hover { opacity: 1; background: rgba(255,255,255,0.06); }
+  #pass-eye.shown { opacity: 1; }
+
   .field input {
     width: 100%; padding: 11px 13px;
     background: var(--sunk);
@@ -922,6 +968,7 @@
     box-shadow: 0 0 0 3px rgba(255,79,163,0.16);
   }
   .field input::placeholder { color: var(--faint); font-weight: 600; }
+
 
   #login-note {
     min-height: 17px; margin: 2px 0 14px;
@@ -976,8 +1023,140 @@
     color: var(--gold); letter-spacing: 0.06em;
   }
 
+  #cloud-chip {
+    font-size: 0.64rem; font-weight: 800;
+    color: var(--faint); letter-spacing: 0.06em;
+  }
+  #cloud-chip:empty { display: none; }
+  #cloud-chip.ok   { color: var(--mint); }
+  #cloud-chip.warn { color: var(--gold); }
+
   @media (max-width: 860px) {
     #who-wrap { right: 12px; top: 44px; }
+  }
+
+  /* ===== WEATHER ===== */
+  #weather-canvas {
+    position: fixed; inset: 0;
+    z-index: 60; pointer-events: none;
+    display: none;
+  }
+
+  @keyframes storm-shake {
+    0%,92%,100% { transform: translate(0,0); }
+    93% { transform: translate(-3px, 2px); }
+    95% { transform: translate(4px, -2px); }
+    97% { transform: translate(-2px, -3px); }
+  }
+
+  body.storming #game-area { animation: storm-shake 3s infinite; }
+  body.storming { background-color: #0A0210; }
+
+  #weather-banner {
+    position: fixed; top: 14px; left: 50%;
+    transform: translateX(-50%);
+    z-index: 70; display: none;
+    align-items: center; gap: 11px;
+    padding: 9px 18px 9px 14px;
+    background: rgba(16,7,24,0.94);
+    border: 2px solid var(--line);
+    border-radius: 99px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+    backdrop-filter: blur(10px);
+    overflow: hidden;
+  }
+
+  #weather-banner::after {
+    content: ''; position: absolute;
+    left: 0; bottom: 0; height: 3px;
+    width: 100%; background: currentColor;
+    opacity: 0.5;
+  }
+
+  #w-bar {
+    position: absolute; left: 0; bottom: 0;
+    height: 3px; width: 100%;
+    background: currentColor;
+    transition: width 0.25s linear;
+    z-index: 1;
+  }
+
+  #w-icon { font-size: 1.3rem; }
+
+  #weather-timer {
+    position: fixed; top: 14px; left: 50%;
+    transform: translateX(-50%);
+    z-index: 69; display: none;
+    align-items: center; gap: 9px;
+    padding: 7px 16px;
+    background: rgba(16,7,24,0.8);
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    backdrop-filter: blur(8px);
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  #weather-timer .wt-label {
+    font-size: 0.64rem; font-weight: 900;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  #wt-time {
+    font-family: 'Fredoka One', cursive;
+    font-size: 0.92rem; color: var(--dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  #wt-bar {
+    position: absolute; left: 0; bottom: 0;
+    height: 2px; width: 0;
+    background: linear-gradient(90deg, #4FB8FF, #CFEBFF, #7CFF3B, #C77DFF);
+    transition: width 0.25s linear;
+  }
+
+  #weather-timer.soon {
+    border-color: var(--gold);
+    animation: storm-pulse 0.8s ease-in-out infinite;
+  }
+  #weather-timer.soon #wt-time { color: var(--gold); }
+  #weather-timer.soon .wt-label { color: var(--gold); }
+
+  #w-name {
+    font-family: 'Fredoka One', cursive;
+    font-size: 0.9rem; color: var(--text);
+  }
+
+  #w-mult {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.05rem;
+  }
+
+  #w-time {
+    font-size: 0.78rem; font-weight: 800;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  #weather-banner.w-rain  { color: #4FB8FF; border-color: #4FB8FF; }
+  #weather-banner.w-snow  { color: #CFEBFF; border-color: #CFEBFF; }
+  #weather-banner.w-acid  { color: #7CFF3B; border-color: #7CFF3B;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5), 0 0 26px rgba(124,255,59,0.4); }
+  #weather-banner.w-storm { color: #C77DFF; border-color: #C77DFF;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5), 0 0 34px rgba(199,125,255,0.6);
+    animation: storm-pulse 0.9s ease-in-out infinite; }
+
+  @keyframes storm-pulse {
+    0%,100% { box-shadow: 0 8px 30px rgba(0,0,0,0.5), 0 0 34px rgba(199,125,255,0.55); }
+    50%     { box-shadow: 0 8px 30px rgba(0,0,0,0.5), 0 0 52px rgba(199,125,255,0.95); }
+  }
+
+  #weather-banner.w-storm #w-mult { animation: storm-pulse 0.6s infinite; }
+
+  @media (max-width: 860px) {
+    #weather-banner { top: 8px; padding: 7px 14px 7px 11px; gap: 8px; }
+    #w-name { font-size: 0.78rem; }
   }
 </style>
 </head>
@@ -1001,6 +1180,7 @@
 <!-- SOUND CONTROLS -->
 <div id="who-wrap">
   <span id="who"></span>
+  <span id="cloud-chip"></span>
   <button class="sound-btn" onclick="logOut()">Log out</button>
 </div>
 
@@ -1011,7 +1191,22 @@
 </div>
 
 
+<canvas id="weather-canvas"></canvas>
 <canvas id="trail"></canvas>
+
+<div id="weather-timer">
+  <span class="wt-label">Next weather</span>
+  <span id="wt-time"></span>
+  <div id="wt-bar"></div>
+</div>
+
+<div id="weather-banner">
+  <span id="w-icon"></span>
+  <span id="w-name"></span>
+  <span id="w-mult"></span>
+  <span id="w-time"></span>
+  <div id="w-bar"></div>
+</div>
 
 <!-- LOGIN -->
 <div id="login-screen">
@@ -1024,12 +1219,15 @@
     </div>
     <div class="field">
       <label for="login-pass">Password</label>
-      <input id="login-pass" type="password" autocomplete="current-password" placeholder="At least 4 characters">
+      <div class="pass-wrap">
+        <input id="login-pass" type="password" autocomplete="current-password" placeholder="At least 4 characters">
+        <button type="button" id="pass-eye" onclick="togglePass()" aria-label="Show password" title="Show password">👁️</button>
+      </div>
     </div>
     <div id="login-note"></div>
     <button class="login-btn go" onclick="doLogin()">Log in</button>
     <button class="login-btn alt" onclick="doSignup()">Create account</button>
-    <div id="login-warn">Accounts are stored in this browser only, so use a throwaway password — not one you use anywhere else.</div>
+    <div id="login-warn">Use a throwaway password — not one you use anywhere else.<br><span id="login-mode"></span></div>
   </div>
 </div>
 
@@ -1042,6 +1240,7 @@
       <div id="game-title">🏳️‍🌈 Jack Bruce Clicker 2</div>
       <div id="score-display">0</div>
       <div id="cps-display">0 auto / sec</div>
+    <div id="earned-display">0 earned all-time</div>
       <div id="multiplier-badge">×1 per click</div>
     </div>
 
@@ -1109,13 +1308,24 @@
   // throws, the player still lands on the login screen instead of a blank page.
   window.addEventListener('error', function (ev) {
     try {
-      console.error('Recovered from a startup error:', ev.message);
-      const cs = document.getElementById('cutscene');
-      const lg = document.getElementById('login-screen');
+      console.error('Caught:', ev.message);
       const gw = document.getElementById('game-wrap');
-      const playing = gw && gw.classList.contains('visible');
-      if (cs) cs.style.display = 'none';
-      if (lg && !playing) lg.style.display = 'grid';
+      if (gw && gw.classList.contains('visible')) return;   // already playing; leave the intro alone
+
+      // Only step in if the intro has actually stalled. A stray error
+      // elsewhere shouldn't cut a perfectly good cutscene short.
+      const rescue = function () {
+        const cs = document.getElementById('cutscene');
+        const lg = document.getElementById('login-screen');
+        const g2 = document.getElementById('game-wrap');
+        if (g2 && g2.classList.contains('visible')) return;
+        const beat = window.__csHeartbeat || 0;
+        if (cs && cs.style.display !== 'none' && Date.now() - beat < 1500) return;  // still drawing
+        if (cs) cs.style.display = 'none';
+        if (lg && lg.style.display !== 'grid') lg.style.display = 'grid';
+      };
+      rescue();
+      setTimeout(rescue, 2500);
     } catch (e) {}
   });
 
@@ -1564,7 +1774,25 @@
         [659, 784, 1047, 1319].forEach((f, i) =>
           tone({ from: f, to: f, dur: 0.3, type: 'triangle', vol: 0.14, delay: i * 0.1 }));
       },
-      tab() { tone({ from: 900, to: 900, dur: 0.04, type: 'sine', vol: 0.07 }); }
+      tab() { tone({ from: 900, to: 900, dur: 0.04, type: 'sine', vol: 0.07 }); },
+      weather(kind) {              // a herald for each kind of weather
+        if (kind === 'storm') {
+          tone({ from: 160, to: 60, dur: 1.1, type: 'sawtooth', vol: 0.16 });
+          noise({ dur: 1.2, freq: 320, vol: 0.2, filter: 'lowpass' });
+        } else if (kind === 'acid') {
+          tone({ from: 300, to: 900, dur: 0.5, type: 'square', vol: 0.11 });
+          noise({ dur: 0.6, freq: 2400, vol: 0.09 });
+        } else if (kind === 'snow') {
+          [1047, 1319, 1568].forEach((f, i) =>
+            tone({ from: f, to: f, dur: 0.5, type: 'sine', vol: 0.1, delay: i * 0.12 }));
+        } else {
+          noise({ dur: 0.8, freq: 1400, vol: 0.1, filter: 'lowpass' });
+        }
+      },
+      thunder() {
+        tone({ from: 90, to: 38, dur: 1.4, type: 'sawtooth', vol: 0.13 });
+        noise({ dur: 1.5, freq: 260, vol: 0.22, filter: 'lowpass' });
+      }
     };
   })();
 
@@ -1580,11 +1808,16 @@
     GLOBAL_UPGRADES.forEach(u => { if (boughtUp.has(u.id)) autoPerSec *= 2; });
     clickPower *= (1 + unlockedAch.size * ACH_BONUS);
     clickPower += autoPerSec * 0.01;  // clicks scale a little with your empire
+    const wm = weatherMult();         // weather boosts everything
+    clickPower *= wm;
+    autoPerSec *= wm;
   }
 
   function updateDisplay() {
     scoreEl.textContent   = fmt(score);
     cpsEl.textContent     = fmt(autoPerSec) + ' auto / sec';
+    const earnedEl = document.getElementById('earned-display');
+    if (earnedEl) earnedEl.textContent = fmt(stats.earned) + ' earned all-time';
     multBadge.textContent = '×' + (clickPower < 100 ? Math.round(clickPower*100)/100 : fmt(clickPower)) + ' per click';
   }
 
@@ -1614,7 +1847,7 @@
     { id:'a15', icon:'\u267E\uFE0F', name:'Unstoppable',   desc:'Reach 10M auto/sec',      test: s => s.auto >= 1e7 },
     { id:'a16', icon:'\u2728', name:'Good Catch',     desc:'Catch a golden Bruce',    test: s => s.bonus >= 1 },
     { id:'a17', icon:'\u{1F3A3}', name:'Sharp Eyes',     desc:'Catch 25 golden Bruces',  test: s => s.bonus >= 25 },
-    { id:'a18', icon:'\u23F1\uFE0F', name:'Dedicated',     desc:'Play for 1 hour',         test: s => s.time >= 3600 },
+    { id:'a18', icon:'\u23F1\uFE0F', name:'Dedicated',     desc:'Play for 1 hour',         test: s => s.time >= 3600 },
     { id:'a19', icon:'\u{1FA78}', name:'Blister',        desc:'100,000 clicks',            test: s => s.clicks >= 1e5 },
     { id:'a20', icon:'\u{1F915}', name:'Carpal Tunnel',  desc:'1,000,000 clicks',          test: s => s.clicks >= 1e6 },
     { id:'a21', icon:'\u{1F52B}', name:'Machine Gun',    desc:'100 clicks in 10 seconds',  test: s => s.burst >= 100 },
@@ -1681,8 +1914,26 @@
     });
     hideTip();
     SFX.tab();
+    if (which === 'board') refreshBoardNow();
   }
   window.showPanel = showPanel;
+
+  // Opening the leaderboard fetches the latest, throttled so flicking between
+  // tabs doesn't hammer the database.
+  let lastPull = 0;
+  function refreshBoardNow() {
+    if (!Cloud.on()) return;
+    const now = Date.now();
+    if (now - lastPull < 2000) return;
+    lastPull = now;
+    const el = document.getElementById('board-msg');
+    if (el) el.textContent = 'Refreshing\u2026';
+    Promise.resolve(cloudSyncBoard()).then(function () {
+      if (!el) return;
+      el.textContent = Cloud.failed ? "Can't reach the leaderboard right now." : '';
+    });
+  }
+  window.refreshBoardNow = refreshBoardNow;
   function achContext() {
     const owned = BUILDINGS.reduce((a, b) => a + counts[b.id], 0);
     const vals  = BUILDINGS.map(b => counts[b.id]);
@@ -1734,6 +1985,391 @@
   }
 
   setInterval(() => { stats.time++; checkAchievements(); }, 1000);
+  // ===== WEATHER EVENTS =====
+  // One rolls every minute while you're playing. Rarer weather pays far better.
+  const WEATHER = [
+    { id:'rain',  name:'Rain',            icon:'\u{1F327}\uFE0F', mult:1.5, dur:120000, weight:60, tint:'#4FB8FF' },
+    { id:'snow',  name:'Snow',            icon:'\u2744\uFE0F',    mult:2,   dur:180000, weight:25, tint:'#CFEBFF' },
+    { id:'acid',  name:'Acid Rain',       icon:'\u2623\uFE0F',    mult:5,   dur:90000,  weight:8,  tint:'#7CFF3B' },
+    { id:'storm', name:'Lightning Storm', icon:'\u26A1',          mult:10,  dur:30000,  weight:2,  tint:'#C77DFF' },
+  ];
+
+  let weather = null, weatherEnds = 0;
+  const WEATHER_EVERY = 300000;              // one event every 5 minutes
+  let nextWeatherAt = 0;
+
+  function armWeatherClock() { nextWeatherAt = Date.now() + WEATHER_EVERY; }
+  window.armWeatherClock = armWeatherClock;
+
+  function weatherMult() { return weather ? weather.mult : 1; }
+
+  function pickWeather() {
+    const total = WEATHER.reduce((a, w) => a + w.weight, 0);
+    let r = Math.random() * total;
+    for (const w of WEATHER) { r -= w.weight; if (r <= 0) return w; }
+    return WEATHER[0];
+  }
+
+  function startWeather(w) {
+    weather = w;
+    weatherEnds = Date.now() + w.dur;
+    recalc(); updateDisplay();
+    const b = document.getElementById('weather-banner');
+    b.style.display = 'flex';
+    b.className = 'w-' + w.id;
+    document.getElementById('w-icon').textContent = w.icon;
+    document.getElementById('w-name').textContent = w.name;
+    document.getElementById('w-mult').textContent = '\u00d7' + w.mult;
+    WeatherFX.start(w);
+    SFX.weather(w.id);
+    if (w.id === 'storm') document.body.classList.add('storming');
+  }
+
+  function endWeather() {
+    weather = null;
+    armWeatherClock();                        // countdown restarts once it clears
+    recalc(); updateDisplay();
+    document.getElementById('weather-banner').style.display = 'none';
+    document.body.classList.remove('storming');
+    WeatherFX.stop();
+  }
+
+  function rollWeather() {
+    if (weather || !currentUser) return;      // one at a time, and only while playing
+    startWeather(pickWeather());
+  }
+
+  function clock(ms) {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  setInterval(function () {
+    const timer = document.getElementById('weather-timer');
+
+    if (weather) {                            // an event is running
+      timer.style.display = 'none';
+      const left = weatherEnds - Date.now();
+      if (left <= 0) { endWeather(); return; }
+      document.getElementById('w-time').textContent = clock(left);
+      document.getElementById('w-bar').style.width = (left / weather.dur * 100) + '%';
+      return;
+    }
+
+    if (!currentUser) { timer.style.display = 'none'; return; }
+
+    const wait = nextWeatherAt - Date.now();
+    if (wait <= 0) { rollWeather(); return; }
+    timer.style.display = 'flex';
+    document.getElementById('wt-time').textContent = clock(wait);
+    document.getElementById('wt-bar').style.width =
+      (100 - wait / WEATHER_EVERY * 100) + '%';
+    timer.classList.toggle('soon', wait <= 10000);
+  }, 200);
+
+  // ---- falling particles + storm effects ----
+  const WeatherFX = (function () {
+    const cv = document.getElementById('weather-canvas');
+    let g = null;
+    try { g = cv.getContext('2d'); } catch (e) { g = null; }
+
+    let W = 0, H = 0, DPR = 1, raf = 0, kind = null;
+    let drops = [], flakes = [], bolts = [], flash = 0;
+
+    function size() {
+      if (!g) return;
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      cv.width = W * DPR; cv.height = H * DPR;
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener('resize', size);
+
+    function seed(w) {
+      drops = []; flakes = []; bolts = [];
+      const heavy = (w.id === 'storm');
+      if (w.id === 'rain' || w.id === 'acid' || heavy) {
+        const n = heavy ? 320 : (w.id === 'acid' ? 240 : 200);
+        for (let i = 0; i < n; i++) {
+          drops.push({
+            x: Math.random() * W, y: Math.random() * H,
+            len: 12 + Math.random() * 22,
+            sp: (heavy ? 15 : 10) + Math.random() * 10,
+            a: 0.25 + Math.random() * 0.5
+          });
+        }
+      }
+      if (w.id === 'snow') {
+        for (let i = 0; i < 170; i++) {
+          flakes.push({
+            x: Math.random() * W, y: Math.random() * H,
+            r: 1.5 + Math.random() * 3.5,
+            sp: 0.6 + Math.random() * 1.6,
+            sway: Math.random() * 6.28,
+            swaySp: 0.01 + Math.random() * 0.03,
+            a: 0.5 + Math.random() * 0.5
+          });
+        }
+      }
+    }
+
+    // a jagged bolt, drawn top-down with a couple of branches
+    function makeBolt() {
+      const x0 = Math.random() * W;
+      const pts = [{ x: x0, y: -20 }];
+      let x = x0, y = -20;
+      while (y < H * (0.55 + Math.random() * 0.4)) {
+        y += 18 + Math.random() * 42;
+        x += (Math.random() - 0.5) * 90;
+        pts.push({ x: x, y: y });
+      }
+      const branches = [];
+      for (let i = 2; i < pts.length - 1; i++) {
+        if (Math.random() < 0.4) {
+          const b = [pts[i]];
+          let bx = pts[i].x, by = pts[i].y;
+          for (let k = 0; k < 3; k++) {
+            by += 14 + Math.random() * 26;
+            bx += (Math.random() - 0.5) * 70;
+            b.push({ x: bx, y: by });
+          }
+          branches.push(b);
+        }
+      }
+      bolts.push({ pts: pts, branches: branches, life: 1 });
+      flash = Math.max(flash, 0.55 + Math.random() * 0.35);
+      SFX.thunder();
+    }
+
+    function stroke(pts, width, colour, alpha) {
+      g.strokeStyle = colour;
+      g.globalAlpha = alpha;
+      g.lineWidth = width;
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      g.beginPath();
+      pts.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y));
+      g.stroke();
+    }
+
+    let nextBolt = 0;
+
+    function frame() {
+      if (!g || !kind) return;
+      g.clearRect(0, 0, W, H);
+
+      if (kind === 'storm' && Date.now() > nextBolt) {
+        makeBolt();
+        nextBolt = Date.now() + 400 + Math.random() * 1400;
+      }
+
+      // rain-type streaks
+      if (drops.length) {
+        const acid  = kind === 'acid';
+        const storm = kind === 'storm';
+        const col   = acid ? '124,255,59' : (storm ? '160,190,255' : '79,184,255');
+        const slant = storm ? 5 : 2.5;
+        g.globalCompositeOperation = acid ? 'lighter' : 'source-over';
+        drops.forEach(d => {
+          d.y += d.sp; d.x += slant;
+          if (d.y > H) { d.y = -d.len; d.x = Math.random() * W; }
+          if (d.x > W) d.x = -5;
+          g.strokeStyle = 'rgba(' + col + ',' + d.a + ')';
+          g.lineWidth = acid ? 2 : 1.4;
+          g.beginPath();
+          g.moveTo(d.x, d.y);
+          g.lineTo(d.x - slant * 2, d.y + d.len);
+          g.stroke();
+        });
+        g.globalCompositeOperation = 'source-over';
+      }
+
+      // snow
+      if (flakes.length) {
+        flakes.forEach(f => {
+          f.y += f.sp;
+          f.sway += f.swaySp;
+          f.x += Math.sin(f.sway) * 0.8;
+          if (f.y > H) { f.y = -8; f.x = Math.random() * W; }
+          g.fillStyle = 'rgba(255,255,255,' + f.a + ')';
+          g.beginPath();
+          g.arc(f.x, f.y, f.r, 0, 6.284);
+          g.fill();
+        });
+      }
+
+      // bolts
+      if (bolts.length) {
+        g.globalCompositeOperation = 'lighter';
+        for (let i = bolts.length - 1; i >= 0; i--) {
+          const b = bolts[i];
+          b.life -= 0.055;
+          if (b.life <= 0) { bolts.splice(i, 1); continue; }
+          const a = Math.max(0, b.life);
+          stroke(b.pts, 9, '#9B5CFF', a * 0.5);
+          stroke(b.pts, 4, '#DDB8FF', a * 0.85);
+          stroke(b.pts, 1.6, '#FFFFFF', a);
+          b.branches.forEach(br => {
+            stroke(br, 3, '#B98CFF', a * 0.5);
+            stroke(br, 1, '#FFFFFF', a * 0.8);
+          });
+        }
+        g.globalCompositeOperation = 'source-over';
+        g.globalAlpha = 1;
+      }
+
+      if (flash > 0.01) {
+        g.fillStyle = 'rgba(214,180,255,' + (flash * 0.45) + ')';
+        g.fillRect(0, 0, W, H);
+        flash *= 0.82;
+      }
+
+      raf = requestAnimationFrame(frame);
+    }
+
+    return {
+      start(w) {
+        if (!g) return;
+        kind = w.id;
+        size(); seed(w);
+        cv.style.display = 'block';
+        nextBolt = Date.now() + 300;
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(frame);
+      },
+      stop() {
+        kind = null;
+        cancelAnimationFrame(raf);
+        if (g) g.clearRect(0, 0, W, H);
+        cv.style.display = 'none';
+      }
+    };
+  })();
+
+  // ===== CLOUD SYNC =====
+  // Paste your Firebase Realtime Database URL between the quotes to turn on
+  // cross-device accounts. Setup takes about two minutes — see CLOUD SETUP at
+  // the very top of this file. Left empty, everything stays on this device.
+  const CLOUD_URL = 'https://jack-bruce-clicker-default-rtdb.firebaseio.com';
+
+  const Cloud = {
+    on() { return !!CLOUD_URL; },
+    _url(path) { return CLOUD_URL.replace(/\/+$/, '') + '/' + path + '.json'; },
+
+    failed: false,
+
+    async get(path) {
+      if (!this.on()) return null;
+      this.failed = false;
+      try {
+        const r = await fetch(this._url(path), { cache: 'no-store' });
+        if (!r.ok) { this.failed = true; return null; }
+        return await r.json();
+      } catch (e) { this.failed = true; return null; }
+    },
+
+    async put(path, data, keepalive) {
+      if (!this.on()) return false;
+      try {
+        const r = await fetch(this._url(path), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+          keepalive: !!keepalive
+        });
+        return r.ok;
+      } catch (e) { return false; }
+    }
+  };
+
+  function cloudStatus(text, kind) {
+    const el = document.getElementById('cloud-chip');
+    if (!el) return;
+    el.textContent = text;
+    el.className = kind || '';
+  }
+
+  // Whichever save has earned more is the one that's further along, so that's
+  // the one we keep. Guards against an old phone session overwriting the PC.
+  function betterSave(a, b) {
+    const ea = (a && a.stats && a.stats.earned) || -1;
+    const eb = (b && b.stats && b.stats.earned) || -1;
+    return eb > ea ? b : a;
+  }
+
+  function parseSave(raw) {
+    try { return typeof raw === 'string' ? JSON.parse(raw) : raw; }
+    catch (e) { return null; }
+  }
+
+  // pull this account's save down and keep the further-along one
+  async function cloudPullSave(key) {
+    if (!Cloud.on()) return;
+    cloudStatus('Syncing\u2026');
+    const remote = await Cloud.get('saves/' + key);
+    if (Cloud.failed) {
+      cloudStatus("Offline \u2014 this device only", 'warn');
+      return;
+    }
+    const local = parseSave(LS.get(SAVE_KEY));
+    const best  = betterSave(local, remote);
+    if (best && best !== local) LS.set(SAVE_KEY, JSON.stringify(best));
+    cloudStatus(remote ? 'Synced' : 'Synced (new save)', 'ok');
+  }
+
+  async function cloudPushSave(keepalive) {
+    if (!Cloud.on() || !currentUser) return;
+    const key  = currentUser.toLowerCase();
+    const data = parseSave(LS.get(SAVE_KEY));
+    if (!data) return;
+
+    // Guard against wiping real progress: if the copy in the cloud is further
+    // along than this device, pull it down instead of pushing over it. A
+    // deliberate Reset clears the cloud copy first, so this can't undo that.
+    if (!keepalive) {
+      const remote = await Cloud.get('saves/' + key);
+      if (!Cloud.failed && remote) {
+        const here  = (data.stats && data.stats.earned) || 0;
+        const there = (remote.stats && remote.stats.earned) || 0;
+        if (there > here) {
+          LS.set(SAVE_KEY, JSON.stringify(remote));
+          loadGame();
+          refreshAchievements(); refreshShop(); recalc(); updateDisplay();
+          cloudStatus('Restored from cloud', 'ok');
+          return;
+        }
+      }
+    }
+
+    const ok = await Cloud.put('saves/' + key, data, keepalive);
+    cloudStatus(ok ? 'Synced' : 'Offline \u2014 saved here', ok ? 'ok' : 'warn');
+  }
+
+  // the board becomes genuinely shared once the cloud is on
+  async function cloudSyncBoard() {
+    if (!Cloud.on()) return;
+    if (currentUser) {
+      const mine = board.find(e => e.u === currentUser.toLowerCase());
+      if (mine) {
+        const out = Object.assign({}, mine);
+        delete out.me;                 // "you" is decided per device, not stored
+        await Cloud.put('board/' + out.u, out);
+      }
+    }
+    const remote = await Cloud.get('board');
+    if (!remote) return;
+    Object.keys(remote).forEach(k => {
+      const r = remote[k];
+      if (!r || typeof r.s !== 'number') return;
+      const local = board.find(e => e.u === k);
+      if (!local) board.push(r);
+      else if (r.s > local.s) Object.assign(local, r);
+    });
+    saveBoard();
+    renderBoard();
+  }
+
   // ===== LEADERBOARD =====
   const BOARD_KEY = 'jbc2_board_v1';
   const NAME_KEY  = 'jbc2_name';
@@ -1812,6 +2448,8 @@
     nextSync = Date.now() + SYNC_EVERY;
     if (!currentUser) return;
     try { syncBoard(true); } catch (e) {}
+    cloudPushSave();
+    cloudSyncBoard();
   }
 
   setInterval(runSync, SYNC_EVERY);
@@ -1825,7 +2463,7 @@
   }, 1000);
 
   window.addEventListener('beforeunload', function () {
-    try { if (currentUser) syncBoard(true); } catch (e) {}
+    try { if (currentUser) { syncBoard(true); cloudPushSave(true); } } catch (e) {}
   });
 
   function logRun() {
@@ -1833,6 +2471,9 @@
     syncBoard(true);
     nextSync = Date.now() + SYNC_EVERY;
     SFX.buy();
+    cloudPushSave();
+    lastPull = 0;                      // force a fresh pull
+    refreshBoardNow();
     boardMsg('Board updated.');
   }
   window.logRun = logRun;
@@ -1860,7 +2501,7 @@
       return;
     }
     const meKey = currentUser ? currentUser.toLowerCase() : null;
-    board.forEach((e, i) => {
+    board.filter(e => cleanName(e.n)).forEach((e, i) => {
       const isMe = !!meKey && e.u === meKey;
       const row = document.createElement('div');
       row.className = 'board-row' + (isMe ? ' mine' : '');
@@ -1884,6 +2525,29 @@
   }
 
   loadBoard();
+
+  // Wipe every score everywhere: open the game with ?resetboard on the end of
+  // the URL. Clears this device and the shared database, then forgets the flag
+  // so a refresh doesn't wipe it again.
+  (function () {
+    if (!/[?&]resetboard\b/i.test(location.search)) return;
+    board = [];
+    lastSync = '';
+    saveBoard();
+    const done = function (msg) {
+      const el = document.getElementById('board-msg');
+      if (el) el.textContent = msg;
+      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    };
+    if (Cloud.on()) {
+      Cloud.put('board', null).then(function (ok) {
+        done(ok ? 'Leaderboard reset for everyone.' : 'Cleared here, but the server refused.');
+      });
+    } else {
+      done('Leaderboard cleared on this device.');
+    }
+  })();
+
   renderBoard();
 
   // ===== SAVE =====
@@ -1932,6 +2596,7 @@
   function resetGame() {
     if (!confirm('Reset ALL progress?')) return;
     LS.del(SAVE_KEY);
+    if (Cloud.on() && currentUser) Cloud.put('saves/' + currentUser.toLowerCase(), null);
     score = 0;
     BUILDINGS.forEach(b => counts[b.id] = 0);
     boughtUp.clear();
@@ -2221,6 +2886,7 @@
     }
 
     function drawFrame(ts) {
+      window.__csHeartbeat = Date.now();   // proof the intro is still running
       if (!t0) t0 = ts;
       const T = ts - t0;
       hue = (hue + 2.2) % 360;
@@ -2469,20 +3135,31 @@
   }
 
   const loginScreen = document.getElementById('login-screen');
+  (function () {
+    const el = document.getElementById('login-mode');
+    if (el) el.textContent = CLOUD_URL
+      ? 'Cross-device sync enabled.'
+      : 'This device only — see CLOUD SETUP at the top of the file.';
+  })();
   const userField   = document.getElementById('login-user');
   const passField   = document.getElementById('login-pass');
   const loginNote   = document.getElementById('login-note');
 
   function showLogin() {
     loginScreen.style.display = 'grid';
+    if (passField.type === 'text') togglePass();   // start hidden every time
     let last = '';
     try { last = localStorage.getItem(LASTUSER_KEY) || ''; } catch (e) {}
     userField.value = last;
     passField.value = '';
     setTimeout(() => (last ? passField : userField).focus(), 60);
-    const n = Object.keys(accounts()).length;
-    note(n ? n + (n === 1 ? ' player on this device' : ' players on this device')
-           : 'First time here? Pick a name and password to start.', 'dim');
+    if (Cloud.on()) {
+      note('Cloud sync is on \u2014 this account works on any device.', 'dim');
+    } else {
+      const n = Object.keys(accounts()).length;
+      note(n ? n + (n === 1 ? ' player on this device' : ' players on this device')
+             : 'First time here? Pick a name and password to start.', 'dim');
+    }
   }
 
   function note(text, kind) {
@@ -2490,19 +3167,50 @@
     loginNote.className = kind || '';
   }
 
+  // Blocks slurs and the obvious dodges (leetspeak, padding, repeats) from
+  // ending up on a public board.
+  const BANNED = [
+    /n[ ]?i[ ]?g[ ]?g+(er|a|uh)?/, /f[ ]?a[ ]?g+(ot|s)?/, /kike/, /chink/,
+    /spic[k]?/, /trann(y|ie)/, /retard/, /coon/, /wetback/, /paki/,
+    /nazi/, /hitler/, /rapist/
+  ];
+
+  // Normalise leetspeak first (n1gg4 -> nigga), then match. Catches the
+  // usual dodges: digits for letters, padding, repeated characters.
+  function cleanName(name) {
+    const flat = String(name).toLowerCase()
+      .replace(/[1!|l]/g, 'i').replace(/[3]/g, 'e').replace(/[4@]/g, 'a')
+      .replace(/[0]/g, 'o').replace(/[5$]/g, 's').replace(/[7]/g, 't')
+      .replace(/[^a-z]/g, '')
+      .replace(/(.)\1{2,}/g, '$1$1');
+    return !BANNED.some(re => re.test(flat));
+  }
+  window.cleanName = cleanName;
+
   function readFields() {
     const u = userField.value.trim().slice(0, 16);
     const p = passField.value;
     if (!u) { note('Enter a username.', 'bad'); userField.focus(); return null; }
     if (!/^[\w \-]+$/.test(u)) { note('Letters, numbers, spaces and dashes only.', 'bad'); return null; }
+    if (!cleanName(u)) { note('Pick a different name \u2014 that one is not allowed.', 'bad'); return null; }
     if (p.length < 4) { note('Password needs at least 4 characters.', 'bad'); passField.focus(); return null; }
     return { u: u, p: p };
   }
 
   async function signIn() {
     const f = readFields(); if (!f) { SFX.deny(); return; }
+    const key = f.u.toLowerCase();
     const all = accounts();
-    const acct = all[f.u.toLowerCase()];
+    let acct = all[key];
+    if (Cloud.on()) {
+      note('Checking\u2026', 'dim');
+      const remote = await Cloud.get('accounts/' + key);
+      if (remote && remote.hash) {
+        acct = remote;
+        all[key] = remote;      // cache it so this device works offline later
+        putAccounts(all);
+      }
+    }
     if (!acct) { note('No account called "' + f.u + '". Create one?', 'bad'); SFX.deny(); return; }
     const h = await hashPass(f.p, acct.salt);
     if (h !== acct.hash) { note('Wrong password.', 'bad'); SFX.deny(); return; }
@@ -2514,14 +3222,24 @@
     const all = accounts();
     const key = f.u.toLowerCase();
     if (all[key]) { note('That name is taken on this device.', 'bad'); SFX.deny(); return; }
+    if (Cloud.on()) {
+      note('Checking\u2026', 'dim');
+      const taken = await Cloud.get('accounts/' + key);
+      if (taken && taken.hash) {
+        note('That name is already registered. Log in instead?', 'bad');
+        SFX.deny(); return;
+      }
+    }
     const salt = randomSalt();
-    all[key] = { name: f.u, salt: salt, hash: await hashPass(f.p, salt), made: Date.now() };
+    const rec  = { name: f.u, salt: salt, hash: await hashPass(f.p, salt), made: Date.now() };
+    all[key] = rec;
     putAccounts(all);
+    if (Cloud.on()) await Cloud.put('accounts/' + key, rec);
     note('Account created.', 'good');
     enter(f.u);
   }
 
-  function enter(name) {
+  async function enter(name) {
     currentUser = name;
     try { localStorage.setItem(LASTUSER_KEY, name); } catch (e) {}
     SAVE_KEY = 'jbc2_save_v2_' + name.toLowerCase();
@@ -2534,12 +3252,25 @@
       }
     } catch (e) {}
 
+    await cloudPullSave(name.toLowerCase());
+
     loginScreen.style.display = 'none';
     document.getElementById('who').textContent = name;
     document.getElementById('who-wrap').style.display = 'flex';
     SFX.trophy();
     startGame();
   }
+
+  window.togglePass = function () {
+    const eye = document.getElementById('pass-eye');
+    const on  = passField.type === 'password';
+    passField.type = on ? 'text' : 'password';
+    eye.textContent = on ? '\uD83D\uDE48' : '\uD83D\uDC41\uFE0F';
+    eye.classList.toggle('shown', on);
+    eye.setAttribute('aria-label', on ? 'Hide password' : 'Show password');
+    eye.setAttribute('title', on ? 'Hide password' : 'Show password');
+    passField.focus();
+  };
 
   window.doLogin  = signIn;
   window.doSignup = signUp;
@@ -2571,6 +3302,8 @@
     refreshAchievements();
     refreshShop();
     syncBoard(true);
+    cloudSyncBoard();
+    armWeatherClock();
     updateDisplay();
     checkUpgrades();
   };
